@@ -86,3 +86,47 @@
   transform: translateY(0);
   opacity: 1;
 }
+
+/* Inline badge for misspelled words detected while typing */
+.spell-it-badge {
+  background: #1e1e1e;
+  border: 2px solid #ff8906;
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ff8906;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  animation: spellItFadeIn 0.2s ease;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.spell-it-badge:hover {
+  background: #ff8906;
+  color: #111;
+  transform: scale(1.05);
+}
+
+.spell-it-badge-icon {
+  background: #ff8906;
+  color: #111;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.spell-it-badge:hover .spell-it-badge-icon {
+  background: #111;
+  color: #ff8906;
+}
