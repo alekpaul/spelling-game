@@ -576,6 +576,13 @@
     </div>
   </div>
 
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--dim);">
+      <input type="checkbox" id="autoSpeak" checked onchange="toggleAutoSpeak()" style="accent-color:#ff8906;width:18px;height:18px;cursor:pointer;">
+      Auto-pronounce
+    </label>
+  </div>
+
   <button class="btn btn-accent btn-big" id="startBtn" onclick="startGame()">START GAME</button>
   <div class="enter-hint">or press Enter</div>
 
@@ -668,6 +675,7 @@ const DEFAULT_WORDS = [
   { en: "verbalize",   ua: "висловлювати" },
   { en: "misspelled",  ua: "з помилкою" },
   { en: "because",     ua: "тому що" },
+  { en: "pronouncing", ua: "вимовляння" },
 ];
 
 // ============ SPACED REPETITION ============
@@ -716,6 +724,17 @@ function getWordsForGame() {
 
   // If nothing is due, return all (so the game is never empty)
   return due.length > 0 ? due : allWords;
+}
+
+// ============ SETTINGS ============
+function getAutoSpeak() {
+  const data = loadStorage();
+  return data.autoSpeak !== false; // default true
+}
+function toggleAutoSpeak() {
+  const data = loadStorage();
+  data.autoSpeak = document.getElementById('autoSpeak').checked;
+  saveStorage(data);
 }
 
 // ============ STORAGE ============
@@ -821,6 +840,7 @@ function renderDashboard() {
   const history = getHistory();
   const perfect = history.filter(h => h.result === 'perfect').length;
 
+  document.getElementById('autoSpeak').checked = getAutoSpeak();
   document.getElementById('dashWordsLearned').textContent = perfect;
   document.getElementById('dashBestScore').textContent = getBestScore();
   document.getElementById('dashGamesPlayed').textContent = getGamesPlayed();
@@ -978,6 +998,23 @@ function timesUp() {
   endGame(false);
 }
 
+// Short error tick sound via Web Audio API
+function playErrorTick() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.value = 220;
+    gain.gain.value = 0.08;
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.12);
+  } catch {}
+}
+
 function speakWord() {
   if (!WORDS.length) return;
   const word = WORDS[state.wordIndex];
@@ -1027,6 +1064,7 @@ function loadWord() {
   renderStrikes();
   renderSlots();
   updateProgress();
+  if (getAutoSpeak()) speakWord();
 }
 
 function renderStrikes() {
@@ -1107,6 +1145,7 @@ function handleLetter(ch) {
       wordComplete(state.strikes === 0);
     }
   } else {
+    playErrorTick();
     state.slotStates[state.cursorPos] = 'wrong';
     state.strikes++;
     renderSlots();
