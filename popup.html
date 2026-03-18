@@ -29,6 +29,43 @@
     position: relative;
   }
 
+  /* Fullscreen mode (opened in a tab) */
+  body.fullscreen {
+    width: 100%;
+    max-width: 720px;
+    min-height: 100vh;
+    max-height: none;
+    margin: 0 auto;
+  }
+  body.fullscreen .screen { padding: 24px; }
+  body.fullscreen .dash-logo { font-size: 48px; margin-top: 32px; }
+  body.fullscreen .dash-stat .val { font-size: 28px; }
+  body.fullscreen .btn-big { padding: 20px 64px; font-size: 22px; }
+  body.fullscreen .translate-word { font-size: 40px; }
+  body.fullscreen .slot { max-width: 56px; font-size: 26px; }
+  body.fullscreen .word-list { max-height: 320px; }
+  body.fullscreen .fullscreen-btn { display: none; }
+
+  .fullscreen-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: none;
+    border: 2px solid #2a2a2a;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    color: var(--dim);
+    font-size: 14px;
+    z-index: 10;
+  }
+  .fullscreen-btn:hover { border-color: var(--accent); color: var(--text); }
+
   .screen {
     position: relative;
     z-index: 1;
@@ -544,6 +581,7 @@
 
 <!-- ============ DASHBOARD SCREEN ============ -->
 <div class="screen" id="dashboardScreen">
+  <button class="fullscreen-btn" id="fullscreenBtn" title="Open in full tab">⛶</button>
   <div class="dash-logo">SPELL IT!</div>
   <div class="dash-tagline">Master your spelling, one word at a time</div>
 

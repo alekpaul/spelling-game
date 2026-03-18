@@ -657,9 +657,10 @@ let confettiPieces = [];
 let confettiAnim = null;
 
 function resizeConfetti() {
-  confettiCanvas.width = 420;
-  confettiCanvas.height = 600;
+  confettiCanvas.width = document.body.clientWidth || 420;
+  confettiCanvas.height = window.innerHeight || 600;
 }
+window.addEventListener('resize', resizeConfetti);
 resizeConfetti();
 
 function fireConfetti() {
@@ -667,8 +668,8 @@ function fireConfetti() {
   const colors = ['#64c8ff','#2cb67d','#e53170','#64c8ff','#fffffe','#ffd803'];
   for (let i = 0; i < 40; i++) {
     confettiPieces.push({
-      x: 210 + (Math.random()-0.5)*160,
-      y: 300,
+      x: confettiCanvas.width / 2 + (Math.random()-0.5)*160,
+      y: confettiCanvas.height / 2,
       vx: (Math.random()-0.5) * 14,
       vy: -Math.random() * 12 - 3,
       w: 5 + Math.random()*5,
@@ -717,6 +718,21 @@ document.getElementById('reminderInterval').addEventListener('change', (e) => {
   const minutes = parseInt(e.target.value, 10);
   chrome.runtime.sendMessage({ type: 'setReminder', minutes });
 });
+
+// ============ FULLSCREEN ============
+document.getElementById('fullscreenBtn').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
+  window.close();
+});
+
+// Detect if opened in a full tab (not popup) and apply fullscreen mode
+if (window.innerWidth > 500 || !window.opener && window.location === window.parent.location) {
+  const isPopup = window.innerHeight < 650 && window.innerWidth < 500;
+  if (!isPopup) {
+    document.body.classList.add('fullscreen');
+    resizeConfetti();
+  }
+}
 
 // ============ INIT ============
 renderDashboard();
