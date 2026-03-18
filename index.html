@@ -293,9 +293,14 @@
     display: flex;
     gap: 8px;
     margin-bottom: 28px;
+    max-width: 100%;
+    overflow: hidden;
+    scroll-behavior: smooth;
+    padding: 12px 16px;
   }
   .progress .dot {
     width: 14px; height: 14px;
+    min-width: 14px;
     border-radius: 50%;
     background: var(--surface);
     border: 2px solid #2a2a2a;
@@ -334,6 +339,24 @@
     font-size: 14px;
     color: var(--dim);
   }
+  .speak-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: none;
+    border: 2px solid #2a2a2a;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    color: var(--dim);
+  }
+  .speak-btn:hover { border-color: var(--accent); color: var(--text); }
 
   /* LETTER SLOTS */
   .slots-area {
@@ -612,6 +635,7 @@
   <div class="combo-display" id="comboDisplay"></div>
 
   <div class="translate-card">
+    <button class="speak-btn" onclick="speakWord()" title="Listen">🔊</button>
     <div class="translate-label">Translate to English</div>
     <div class="translate-word" id="ukrainianWord"></div>
     <div class="hint-text" id="hintText"></div>
@@ -640,29 +664,36 @@ const DEFAULT_WORDS = [
   { en: "playful",     ua: "грайливий" },
   { en: "algorithm",   ua: "алгоритм" },
   { en: "repetition",  ua: "повторення" },
+  { en: "speech",      ua: "мовлення" },
+  { en: "verbalize",   ua: "висловлювати" },
+  { en: "misspelled",  ua: "з помилкою" },
+  { en: "because",     ua: "тому що" },
 ];
 
 // ============ SPACED REPETITION ============
-const MASTERY_THRESHOLD = 3; // consecutive perfects to consider a word mastered
+const MASTERY_THRESHOLD = 3; // consecutive perfects to consider mastered
+// Intervals in hours: after 1 perfect wait 1 day, 2 → 3 days, 3+ → 7 days
+const REPEAT_INTERVALS = [0, 24, 72, 168];
 
 function getWordMastery(history) {
-  // For each word, find the latest consecutive perfect streak
-  const masteryMap = {}; // word (lowercase) -> consecutive perfect count
-  // Group history by word, keeping chronological order (history is newest-first)
+  const masteryMap = {}; // word -> { streak, lastPerfectTs }
   const wordHistory = {};
   for (const entry of history) {
+    if (!entry.en) continue;
     const key = entry.en.toLowerCase();
     if (!wordHistory[key]) wordHistory[key] = [];
-    wordHistory[key].push(entry.result);
+    wordHistory[key].push(entry);
   }
-  // Count consecutive perfects from most recent
-  for (const [word, results] of Object.entries(wordHistory)) {
+  for (const [word, entries] of Object.entries(wordHistory)) {
     let streak = 0;
-    for (const r of results) { // newest first
-      if (r === 'perfect') streak++;
-      else break;
+    let lastPerfectTs = 0;
+    for (const e of entries) { // newest first
+      if (e.result === 'perfect') {
+        streak++;
+        if (!lastPerfectTs && e.ts) lastPerfectTs = e.ts;
+      } else break;
     }
-    masteryMap[word] = streak;
+    masteryMap[word] = { streak, lastPerfectTs };
   }
   return masteryMap;
 }
@@ -672,11 +703,19 @@ function getWordsForGame() {
   const history = getHistory();
   if (history.length === 0) return allWords;
 
+  const now = Date.now();
   const mastery = getWordMastery(history);
-  const unmastered = allWords.filter(w => (mastery[w.en.toLowerCase()] || 0) < MASTERY_THRESHOLD);
+  const due = allWords.filter(w => {
+    const m = mastery[w.en.toLowerCase()];
+    if (!m || m.streak === 0) return true; // never got it right or last was a fail
+    if (!m.lastPerfectTs) return true; // old entries without timestamp
+    const intervalIdx = Math.min(m.streak, REPEAT_INTERVALS.length - 1);
+    const waitMs = REPEAT_INTERVALS[intervalIdx] * 3600000;
+    return (now - m.lastPerfectTs) >= waitMs;
+  });
 
-  // If all words are mastered, return all (full reset cycle)
-  return unmastered.length > 0 ? unmastered : allWords;
+  // If nothing is due, return all (so the game is never empty)
+  return due.length > 0 ? due : allWords;
 }
 
 // ============ STORAGE ============
@@ -807,16 +846,22 @@ function renderDashboard() {
   document.getElementById('activeWordCount').textContent = words.length;
   document.getElementById('nextGameCount').textContent = nextGameWords.length;
   const $active = document.getElementById('activeWordList');
+  const now = Date.now();
   $active.innerHTML = words.map(w => {
-    const streak = mastery[w.en.toLowerCase()] || 0;
-    const isMastered = streak >= MASTERY_THRESHOLD;
-    const badge = isMastered
-      ? `<span class="word-badge mastered">mastered</span>`
-      : streak > 0
-        ? `<span class="word-badge learning">${streak}/${MASTERY_THRESHOLD}</span>`
-        : '';
+    const m = mastery[w.en.toLowerCase()];
+    const streak = m ? m.streak : 0;
+    const isDue = !m || streak === 0 || !m.lastPerfectTs ||
+      (now - m.lastPerfectTs) >= REPEAT_INTERVALS[Math.min(streak, REPEAT_INTERVALS.length - 1)] * 3600000;
+    let badge = '';
+    if (streak >= MASTERY_THRESHOLD && !isDue) {
+      badge = `<span class="word-badge mastered">mastered</span>`;
+    } else if (streak > 0 && !isDue) {
+      const hoursLeft = Math.ceil((REPEAT_INTERVALS[Math.min(streak, REPEAT_INTERVALS.length - 1)] * 3600000 - (now - m.lastPerfectTs)) / 3600000);
+      const label = hoursLeft >= 24 ? Math.ceil(hoursLeft / 24) + 'd' : hoursLeft + 'h';
+      badge = `<span class="word-badge learning">in ${label}</span>`;
+    }
     return `
-      <div class="word-row" style="${isMastered ? 'opacity:0.5' : ''}">
+      <div class="word-row" style="${!isDue ? 'opacity:0.5' : ''}">
         <span class="word-en">${esc(w.en)}</span>
         <span class="word-ua">${esc(w.ua)}</span>
         ${badge}
@@ -841,9 +886,15 @@ function uploadWords() {
     if (valid.length === 0) throw new Error('No valid {en, ua} entries found');
     const existing = getCustomWords();
     const merged = [...existing];
+    const allExisting = getAllWords();
     let added = 0;
+    let skipped = 0;
     for (const w of valid) {
-      if (!merged.some(m => m.en.toLowerCase() === w.en.toLowerCase())) {
+      const lower = w.en.trim().toLowerCase();
+      if (allExisting.some(m => m.en.toLowerCase() === lower) ||
+          merged.some(m => m.en.toLowerCase() === lower)) {
+        skipped++;
+      } else {
         merged.push({ en: w.en.trim(), ua: w.ua.trim() });
         added++;
       }
@@ -851,7 +902,10 @@ function uploadWords() {
     setCustomWords(merged);
     document.getElementById('uploadText').value = '';
     $msg.className = 'upload-msg ok';
-    $msg.textContent = `Added ${added} word${added !== 1 ? 's' : ''}!`;
+    const parts = [];
+    if (added) parts.push(`Added ${added} word${added !== 1 ? 's' : ''}`);
+    if (skipped) parts.push(`${skipped} duplicate${skipped !== 1 ? 's' : ''} skipped`);
+    $msg.textContent = parts.join(', ') || 'No new words to add';
     renderDashboard();
     setTimeout(() => { $msg.textContent = ''; }, 3000);
   } catch (e) {
@@ -919,9 +973,19 @@ function updateTimerDisplay() {
 function timesUp() {
   // Record current word as failed
   const word = WORDS[state.wordIndex];
-  state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'failed' });
+  state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'failed', ts: Date.now() });
   // Mark remaining words as not attempted
   endGame(false);
+}
+
+function speakWord() {
+  if (!WORDS.length) return;
+  const word = WORDS[state.wordIndex];
+  const utterance = new SpeechSynthesisUtterance(word.en);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.85;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
 }
 
 function buildProgress() {
@@ -940,7 +1004,14 @@ function updateProgress() {
     if (i < state.wordIndex) {
       dots[i].classList.add(state.wordResults[i] === 'perfect' ? 'done' : 'failed');
     }
-    if (i === state.wordIndex) dots[i].classList.add('active');
+    if (i === state.wordIndex) {
+      dots[i].classList.add('active');
+      // Scroll active dot into view within the container
+      const dotLeft = dots[i].offsetLeft;
+      const dotWidth = dots[i].offsetWidth;
+      const containerWidth = $progress.offsetWidth;
+      $progress.scrollLeft = dotLeft - containerWidth / 2 + dotWidth / 2;
+    }
   }
 }
 
@@ -1067,7 +1138,7 @@ function revealWord() {
   renderSlots();
 
   // Record failed word
-  state.sessionHistory.push({ en: word.en, ua: WORDS[state.wordIndex].ua, result: 'failed' });
+  state.sessionHistory.push({ en: word.en, ua: WORDS[state.wordIndex].ua, result: 'failed', ts: Date.now() });
   state.wordResults[state.wordIndex] = 'failed';
 
   setTimeout(() => {
@@ -1101,12 +1172,12 @@ function wordComplete(perfect) {
     state.combo++;
     if (state.combo > state.bestCombo) state.bestCombo = state.combo;
     state.wordResults[state.wordIndex] = 'perfect';
-    state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'perfect' });
+    state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'perfect', ts: Date.now() });
   } else {
     state.score += 5;
     state.combo = 0;
     state.wordResults[state.wordIndex] = 'recovered';
-    state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'recovered' });
+    state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'recovered', ts: Date.now() });
   }
   updateScore();
   fireConfetti();
