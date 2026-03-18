@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spell It!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #111111;
+    --surface: #1a1a1a;
+    --accent: #64c8ff;
+    --correct: #2cb67d;
+    --wrong: #e53170;
+    --text: #ffffff;
+    --dim: #999999;
+    --card: #1e1e1e;
+  }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* animated bg particles */
+  .particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .particles span {
+    position: absolute;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.15;
+    animation: float linear infinite;
+  }
+  @keyframes float {
+    0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+    10%  { opacity: 0.15; }
+    90%  { opacity: 0.15; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+  }
+
+  .screen {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 720px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .screen.hidden { display: none; }
+
+  /* ============ DASHBOARD ============ */
+  .dash-logo {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(42px, 10vw, 64px);
+    color: var(--accent);
+    letter-spacing: 3px;
+    margin-top: 32px;
+    margin-bottom: 8px;
+  }
+  .dash-tagline {
+    color: var(--dim);
+    font-size: 16px;
+    margin-bottom: 32px;
+    letter-spacing: 1px;
+  }
+  .dash-stats {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 32px;
+  }
+  .dash-stat {
+    text-align: center;
+    background: var(--card);
+    border: 2px solid #2a2a2a;
+    border-radius: 16px;
+    padding: 16px 24px;
+    min-width: 100px;
+  }
+  .dash-stat .val {
+    font-family: 'Fredoka One', cursive;
+    font-size: 28px;
+    color: var(--accent);
+  }
+  .dash-stat .lbl {
+    font-size: 11px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-top: 4px;
+  }
+
+  .btn {
+    display: inline-block;
+    padding: 14px 36px;
+    border-radius: 14px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+  .btn-big {
+    padding: 20px 64px;
+    font-size: 24px;
+    border-radius: 18px;
+  }
+  .btn-accent {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-accent:hover { transform: scale(1.05); box-shadow: 0 4px 20px rgba(100,200,255,0.4); }
+  .btn-correct {
+    background: var(--correct);
+    color: var(--bg);
+  }
+  .btn-correct:hover { transform: scale(1.05); }
+  .btn-outline {
+    background: transparent;
+    color: var(--dim);
+    border: 2px solid #2a2a2a;
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--text); }
+
+  .dash-section {
+    width: 100%;
+    background: var(--card);
+    border: 2px solid #2a2a2a;
+    border-radius: 20px;
+    padding: 24px;
+    margin-top: 24px;
+  }
+  .dash-section-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .word-list {
+    max-height: 240px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #2a2a2a transparent;
+  }
+  .word-row {
+    display: grid;
+    grid-template-columns: 40% 1fr auto;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    transition: background 0.15s;
+    gap: 12px;
+  }
+  .word-row:hover { background: rgba(255,255,255,0.03); }
+  .word-row .word-en { font-weight: 900; text-align: left; }
+  .word-row .word-ua { color: var(--dim); text-align: left; }
+  .word-row .word-badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .word-badge.perfect { background: rgba(44,182,125,0.15); color: var(--correct); }
+  .word-badge.recovered { background: rgba(100,200,255,0.15); color: var(--accent); }
+  .word-badge.failed { background: rgba(229,49,112,0.15); color: var(--wrong); }
+  .word-badge.mastered { background: rgba(100,200,255,0.1); color: #64c8ff; }
+  .word-badge.learning { background: rgba(100,200,255,0.1); color: var(--dim); }
+
+  .upload-area textarea {
+    width: 100%;
+    min-height: 100px;
+    background: var(--surface);
+    border: 2px solid #2a2a2a;
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    font-size: 13px;
+    padding: 12px;
+    resize: vertical;
+    margin-bottom: 12px;
+  }
+  .upload-area textarea::placeholder { color: #555; }
+  .upload-area textarea:focus { outline: none; border-color: var(--accent); }
+  .upload-hint {
+    font-size: 12px;
+    color: var(--dim);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .upload-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .upload-msg {
+    font-size: 13px;
+    font-weight: 700;
+    margin-left: 8px;
+  }
+  .upload-msg.ok { color: var(--correct); }
+  .upload-msg.err { color: var(--wrong); }
+
+  .empty-state {
+    color: var(--dim);
+    font-size: 14px;
+    text-align: center;
+    padding: 20px 0;
+  }
+
+  /* ============ GAME SCREEN ============ */
+  .top-bar {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .logo {
+    font-family: 'Fredoka One', cursive;
+    font-size: 28px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    cursor: pointer;
+  }
+  .logo:hover { opacity: 0.8; }
+  .stats {
+    display: flex;
+    gap: 18px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .stats .stat { display: flex; align-items: center; gap: 6px; }
+  .stats .stat .icon { font-size: 20px; }
+
+  /* TIMER */
+  .timer-bar {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 40px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid #2a2a2a;
+  }
+  .timer-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: linear-gradient(90deg, var(--accent), #3a8abf);
+    border-radius: 40px;
+    transition: width 1s linear;
+  }
+  .timer-fill.danger { background: linear-gradient(90deg, #e53170, #ff2020); }
+  .timer-text {
+    position: relative;
+    z-index: 1;
+    font-family: 'Fredoka One', cursive;
+    font-size: 22px;
+    letter-spacing: 3px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  /* PROGRESS DOTS */
+  .progress {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+  .progress .dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid #2a2a2a;
+    transition: all 0.3s;
+  }
+  .progress .dot.done { background: var(--correct); border-color: var(--correct); transform: scale(1.15); }
+  .progress .dot.active { border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .progress .dot.failed { background: var(--wrong); border-color: var(--wrong); }
+
+  /* TRANSLATION CARD */
+  .translate-card {
+    background: var(--card);
+    border: 2px solid #2a2a2a;
+    border-radius: 20px;
+    padding: 28px 36px;
+    text-align: center;
+    margin-bottom: 32px;
+    width: 100%;
+    position: relative;
+  }
+  .translate-label {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+  .translate-word {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(32px, 6vw, 52px);
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .hint-text {
+    margin-top: 10px;
+    font-size: 14px;
+    color: var(--dim);
+  }
+
+  /* LETTER SLOTS */
+  .slots-area {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 28px;
+    min-height: 80px;
+    width: 100%;
+  }
+  .slot {
+    flex: 1 1 0;
+    max-width: 56px;
+    aspect-ratio: 7 / 8;
+    background: var(--surface);
+    border: 3px solid #2a2a2a;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(16px, 3.5vw, 32px);
+    min-width: 0;
+    overflow: hidden;
+    text-transform: lowercase;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .slot.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 16px rgba(100,200,255,0.35);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 16px rgba(100,200,255,0.35); }
+    50% { box-shadow: 0 0 24px rgba(100,200,255,0.6); }
+  }
+  .slot.correct {
+    border-color: var(--correct);
+    background: rgba(44,182,125,0.15);
+    color: var(--text);
+    animation: popIn 0.25s ease;
+  }
+  .slot.wrong {
+    border-color: var(--wrong);
+    background: rgba(229,49,112,0.15);
+    color: var(--wrong);
+    animation: shake 0.4s ease;
+  }
+  .slot.reveal {
+    border-color: var(--dim);
+    color: var(--dim);
+    opacity: 0.7;
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  /* STRIKES */
+  .strikes {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    font-size: 28px;
+  }
+  .strikes .heart { transition: all 0.3s; }
+  .strikes .heart.lost {
+    filter: grayscale(1);
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+
+  /* MESSAGE OVERLAY */
+  .message-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15,14,23,0.85);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .message-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .message-box {
+    background: var(--card);
+    border: 2px solid #2a2a2a;
+    border-radius: 24px;
+    padding: 40px 48px;
+    text-align: center;
+    max-width: 440px;
+    transform: scale(0.9);
+    transition: transform 0.3s;
+  }
+  .message-overlay.show .message-box { transform: scale(1); }
+  .message-box h2 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  .message-box p {
+    color: var(--dim);
+    font-size: 16px;
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .message-box .correct-word {
+    font-family: 'Fredoka One', cursive;
+    font-size: 28px;
+    color: var(--accent);
+    margin-bottom: 20px;
+    letter-spacing: 4px;
+  }
+
+  /* FINAL SCREEN */
+  .final-stats {
+    display: flex;
+    gap: 24px;
+    margin: 20px 0;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .final-stat {
+    text-align: center;
+  }
+  .final-stat .val {
+    font-family: 'Fredoka One', cursive;
+    font-size: 36px;
+    color: var(--accent);
+  }
+  .final-stat .lbl {
+    font-size: 12px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  /* Keyboard hint */
+  .keyboard-hint {
+    color: var(--dim);
+    font-size: 13px;
+    letter-spacing: 1px;
+    margin-top: 8px;
+  }
+
+  /* combo */
+  .combo-display {
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px;
+    color: var(--text);
+    height: 28px;
+    transition: all 0.2s;
+    margin-bottom: 4px;
+  }
+  .combo-display.fire { color: #e53170; font-size: 22px; }
+
+  /* confetti canvas */
+  #confetti {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 200;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+
+  .enter-hint {
+    font-size: 12px;
+    color: var(--dim);
+    margin-top: 12px;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+<canvas id="confetti"></canvas>
+
+<!-- ============ DASHBOARD SCREEN ============ -->
+<div class="screen" id="dashboardScreen">
+  <div class="dash-logo">SPELL IT!</div>
+  <div class="dash-tagline">Master your spelling, one word at a time</div>
+
+  <div class="dash-stats">
+    <div class="dash-stat">
+      <div class="val" id="dashWordsLearned">0</div>
+      <div class="lbl">Learned</div>
+    </div>
+    <div class="dash-stat">
+      <div class="val" id="dashBestScore">0</div>
+      <div class="lbl">Best Score</div>
+    </div>
+    <div class="dash-stat">
+      <div class="val" id="dashGamesPlayed">0</div>
+      <div class="lbl">Games</div>
+    </div>
+  </div>
+
+  <button class="btn btn-accent btn-big" id="startBtn" onclick="startGame()">START GAME</button>
+  <div class="enter-hint">or press Enter</div>
+
+  <!-- Word History -->
+  <div class="dash-section">
+    <div class="dash-section-title">
+      <span>Word History</span>
+      <button class="btn btn-outline" style="padding:6px 16px;font-size:12px;" onclick="clearHistory()">Clear</button>
+    </div>
+    <div class="word-list" id="wordHistory">
+      <div class="empty-state">No words yet. Play a game to start building your history!</div>
+    </div>
+  </div>
+
+  <!-- Active Word List -->
+  <div class="dash-section">
+    <div class="dash-section-title">
+      <span>Active Words (<span id="activeWordCount">0</span>) &middot; Next game: <span id="nextGameCount">0</span></span>
+    </div>
+    <div class="word-list" id="activeWordList"></div>
+  </div>
+
+  <!-- Upload Words -->
+  <div class="dash-section">
+    <div class="dash-section-title"><span>Upload Words</span></div>
+    <div class="upload-area">
+      <div class="upload-hint">
+        Paste JSON array &mdash; each item needs <b>en</b> (English) and <b>ua</b> (Ukrainian) fields.<br>
+        Example: [{"en": "apple", "ua": "яблуко"}, {"en": "house", "ua": "будинок"}]
+      </div>
+      <textarea id="uploadText" placeholder='[{"en": "apple", "ua": "яблуко"}]'></textarea>
+      <div class="upload-actions">
+        <button class="btn btn-accent" style="padding:10px 24px;font-size:14px;" onclick="uploadWords()">Add Words</button>
+        <span class="upload-msg" id="uploadMsg"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ GAME SCREEN ============ -->
+<div class="screen hidden" id="gameScreen">
+  <div class="top-bar">
+    <div class="logo" onclick="confirmQuit()">SPELL IT!</div>
+    <div class="stats">
+      <div class="stat"><span class="icon">🎯</span><span id="score">0</span></div>
+      <div class="stat"><span class="icon">🔥</span><span id="combo">0</span></div>
+    </div>
+  </div>
+
+  <div class="timer-bar">
+    <div class="timer-fill" id="timerFill"></div>
+    <div class="timer-text" id="timerText">02:00</div>
+  </div>
+
+  <div class="progress" id="progress"></div>
+
+  <div class="combo-display" id="comboDisplay"></div>
+
+  <div class="translate-card">
+    <div class="translate-label">Translate to English</div>
+    <div class="translate-word" id="ukrainianWord"></div>
+    <div class="hint-text" id="hintText"></div>
+  </div>
+
+  <div class="strikes" id="strikes"></div>
+
+  <div class="slots-area" id="slots"></div>
+
+  <div class="keyboard-hint">just start typing...</div>
+</div>
+
+<!-- Message Overlay -->
+<div class="message-overlay" id="overlay">
+  <div class="message-box" id="msgBox"></div>
+</div>
+
+<script>
+// ============ DEFAULT WORDS ============
+const DEFAULT_WORDS = [
+  { en: "immediately", ua: "негайно" },
+  { en: "highlighted", ua: "виділений" },
+  { en: "flagged",     ua: "позначений" },
+  { en: "until",       ua: "поки / до" },
+  { en: "repeats",     ua: "повторює" },
+  { en: "playful",     ua: "грайливий" },
+  { en: "algorithm",   ua: "алгоритм" },
+  { en: "repetition",  ua: "повторення" },
+];
+
+// ============ SPACED REPETITION ============
+const MASTERY_THRESHOLD = 3; // consecutive perfects to consider a word mastered
+
+function getWordMastery(history) {
+  // For each word, find the latest consecutive perfect streak
+  const masteryMap = {}; // word (lowercase) -> consecutive perfect count
+  // Group history by word, keeping chronological order (history is newest-first)
+  const wordHistory = {};
+  for (const entry of history) {
+    const key = entry.en.toLowerCase();
+    if (!wordHistory[key]) wordHistory[key] = [];
+    wordHistory[key].push(entry.result);
+  }
+  // Count consecutive perfects from most recent
+  for (const [word, results] of Object.entries(wordHistory)) {
+    let streak = 0;
+    for (const r of results) { // newest first
+      if (r === 'perfect') streak++;
+      else break;
+    }
+    masteryMap[word] = streak;
+  }
+  return masteryMap;
+}
+
+function getWordsForGame() {
+  const allWords = getAllWords();
+  const history = getHistory();
+  if (history.length === 0) return allWords;
+
+  const mastery = getWordMastery(history);
+  const unmastered = allWords.filter(w => (mastery[w.en.toLowerCase()] || 0) < MASTERY_THRESHOLD);
+
+  // If all words are mastered, return all (full reset cycle)
+  return unmastered.length > 0 ? unmastered : allWords;
+}
+
+// ============ STORAGE ============
+function loadStorage() {
+  try {
+    return JSON.parse(localStorage.getItem('spellIt')) || {};
+  } catch { return {}; }
+}
+function saveStorage(data) {
+  localStorage.setItem('spellIt', JSON.stringify(data));
+}
+function getHistory() {
+  return loadStorage().history || [];
+}
+function addHistory(entries) {
+  const data = loadStorage();
+  if (!data.history) data.history = [];
+  data.history = entries.concat(data.history).slice(0, 200);
+  saveStorage(data);
+}
+function clearHistory() {
+  const data = loadStorage();
+  data.history = [];
+  saveStorage(data);
+  renderDashboard();
+}
+function getCustomWords() {
+  return loadStorage().customWords || [];
+}
+function setCustomWords(words) {
+  const data = loadStorage();
+  data.customWords = words;
+  saveStorage(data);
+}
+function getBestScore() {
+  return loadStorage().bestScore || 0;
+}
+function setBestScore(score) {
+  const data = loadStorage();
+  if (score > (data.bestScore || 0)) {
+    data.bestScore = score;
+    saveStorage(data);
+  }
+}
+function getGamesPlayed() {
+  return loadStorage().gamesPlayed || 0;
+}
+function incGamesPlayed() {
+  const data = loadStorage();
+  data.gamesPlayed = (data.gamesPlayed || 0) + 1;
+  saveStorage(data);
+}
+
+function getAllWords() {
+  const custom = getCustomWords();
+  return custom.length > 0 ? custom : DEFAULT_WORDS;
+}
+
+// ============ STATE ============
+const TIMER_LIMIT = 120;
+let WORDS = [];
+let state = {};
+let currentScreen = 'dashboard';
+
+// ============ DOM ============
+const $dashScreen = document.getElementById('dashboardScreen');
+const $gameScreen = document.getElementById('gameScreen');
+const $ua       = document.getElementById('ukrainianWord');
+const $slots    = document.getElementById('slots');
+const $strikes  = document.getElementById('strikes');
+const $progress = document.getElementById('progress');
+const $score    = document.getElementById('score');
+const $combo    = document.getElementById('combo');
+const $comboD   = document.getElementById('comboDisplay');
+const $hint     = document.getElementById('hintText');
+const $overlay  = document.getElementById('overlay');
+const $msgBox   = document.getElementById('msgBox');
+const $timerFill= document.getElementById('timerFill');
+const $timerText= document.getElementById('timerText');
+
+// ============ PARTICLES ============
+(function initParticles(){
+  const c = document.getElementById('particles');
+  for(let i = 0; i < 30; i++){
+    const s = document.createElement('span');
+    s.style.left = Math.random()*100 + '%';
+    s.style.animationDuration = (6 + Math.random()*8) + 's';
+    s.style.animationDelay = Math.random()*8 + 's';
+    s.style.width = s.style.height = (3 + Math.random()*5) + 'px';
+    c.appendChild(s);
+  }
+})();
+
+// ============ SCREENS ============
+function showScreen(name) {
+  currentScreen = name;
+  $dashScreen.classList.toggle('hidden', name !== 'dashboard');
+  $gameScreen.classList.toggle('hidden', name !== 'game');
+}
+
+// ============ DASHBOARD ============
+function renderDashboard() {
+  const history = getHistory();
+  const perfect = history.filter(h => h.result === 'perfect').length;
+
+  document.getElementById('dashWordsLearned').textContent = perfect;
+  document.getElementById('dashBestScore').textContent = getBestScore();
+  document.getElementById('dashGamesPlayed').textContent = getGamesPlayed();
+
+  // Word history list
+  const $hist = document.getElementById('wordHistory');
+  if (history.length === 0) {
+    $hist.innerHTML = '<div class="empty-state">No words yet. Play a game to start building your history!</div>';
+  } else {
+    $hist.innerHTML = history.map(h => `
+      <div class="word-row">
+        <span class="word-en">${esc(h.en)}</span>
+        <span class="word-ua">${esc(h.ua)}</span>
+        <span class="word-badge ${h.result}">${h.result}</span>
+      </div>
+    `).join('');
+  }
+
+  // Active word list with mastery status
+  const words = getAllWords();
+  const mastery = getWordMastery(history);
+  const nextGameWords = getWordsForGame();
+  document.getElementById('activeWordCount').textContent = words.length;
+  document.getElementById('nextGameCount').textContent = nextGameWords.length;
+  const $active = document.getElementById('activeWordList');
+  $active.innerHTML = words.map(w => {
+    const streak = mastery[w.en.toLowerCase()] || 0;
+    const isMastered = streak >= MASTERY_THRESHOLD;
+    const badge = isMastered
+      ? `<span class="word-badge mastered">mastered</span>`
+      : streak > 0
+        ? `<span class="word-badge learning">${streak}/${MASTERY_THRESHOLD}</span>`
+        : '';
+    return `
+      <div class="word-row" style="${isMastered ? 'opacity:0.5' : ''}">
+        <span class="word-en">${esc(w.en)}</span>
+        <span class="word-ua">${esc(w.ua)}</span>
+        ${badge}
+      </div>`;
+  }).join('');
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function uploadWords() {
+  const $msg = document.getElementById('uploadMsg');
+  const raw = document.getElementById('uploadText').value.trim();
+  if (!raw) { $msg.className = 'upload-msg err'; $msg.textContent = 'Paste some JSON first'; return; }
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr) || arr.length === 0) throw new Error('Must be a non-empty array');
+    const valid = arr.filter(w => w.en && w.ua && typeof w.en === 'string' && typeof w.ua === 'string');
+    if (valid.length === 0) throw new Error('No valid {en, ua} entries found');
+    const existing = getCustomWords();
+    const merged = [...existing];
+    let added = 0;
+    for (const w of valid) {
+      if (!merged.some(m => m.en.toLowerCase() === w.en.toLowerCase())) {
+        merged.push({ en: w.en.trim(), ua: w.ua.trim() });
+        added++;
+      }
+    }
+    setCustomWords(merged);
+    document.getElementById('uploadText').value = '';
+    $msg.className = 'upload-msg ok';
+    $msg.textContent = `Added ${added} word${added !== 1 ? 's' : ''}!`;
+    renderDashboard();
+    setTimeout(() => { $msg.textContent = ''; }, 3000);
+  } catch (e) {
+    $msg.className = 'upload-msg err';
+    $msg.textContent = 'Invalid JSON: ' + e.message;
+  }
+}
+
+// ============ GAME ============
+function startGame() {
+  hideOverlay();
+  WORDS = shuffleArray([...getWordsForGame()]);
+  state = {
+    wordIndex: 0,
+    cursorPos: 0,
+    strikes: 0,
+    maxStrikes: 3,
+    score: 0,
+    combo: 0,
+    bestCombo: 0,
+    remaining: TIMER_LIMIT,
+    timerInterval: null,
+    locked: false,
+    wordResults: [],
+    slotStates: [],
+    sessionHistory: [],
+  };
+  showScreen('game');
+  state.timerInterval = setInterval(tickTimer, 1000);
+  updateScore();
+  buildProgress();
+  updateTimerDisplay();
+  loadWord();
+}
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function tickTimer() {
+  state.remaining--;
+  updateTimerDisplay();
+  if (state.remaining <= 0) {
+    // Time's up - lose
+    clearInterval(state.timerInterval);
+    state.locked = true;
+    timesUp();
+  }
+}
+
+function updateTimerDisplay() {
+  const t = Math.max(state.remaining, 0);
+  const m = String(Math.floor(t / 60)).padStart(2, '0');
+  const s = String(t % 60).padStart(2, '0');
+  $timerText.textContent = `${m}:${s}`;
+  const pct = (1 - t / TIMER_LIMIT) * 100;
+  $timerFill.style.width = pct + '%';
+  $timerFill.classList.toggle('danger', t <= 15);
+}
+
+function timesUp() {
+  // Record current word as failed
+  const word = WORDS[state.wordIndex];
+  state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'failed' });
+  // Mark remaining words as not attempted
+  endGame(false);
+}
+
+function buildProgress() {
+  $progress.innerHTML = '';
+  WORDS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    $progress.appendChild(d);
+  });
+}
+
+function updateProgress() {
+  const dots = $progress.children;
+  for (let i = 0; i < dots.length; i++) {
+    dots[i].className = 'dot';
+    if (i < state.wordIndex) {
+      dots[i].classList.add(state.wordResults[i] === 'perfect' ? 'done' : 'failed');
+    }
+    if (i === state.wordIndex) dots[i].classList.add('active');
+  }
+}
+
+function loadWord() {
+  const word = WORDS[state.wordIndex];
+  state.cursorPos = 0;
+  state.strikes = 0;
+  state.locked = false;
+  state.slotStates = Array(word.en.length).fill('empty');
+
+  $ua.textContent = word.ua;
+  $hint.textContent = `${word.en.length} letters`;
+  renderStrikes();
+  renderSlots();
+  updateProgress();
+}
+
+function renderStrikes() {
+  $strikes.innerHTML = '';
+  for (let i = 0; i < state.maxStrikes; i++) {
+    const h = document.createElement('span');
+    h.className = 'heart' + (i < state.strikes ? ' lost' : '');
+    h.textContent = '❤️';
+    $strikes.appendChild(h);
+  }
+}
+
+function renderSlots() {
+  const word = WORDS[state.wordIndex].en;
+  $slots.innerHTML = '';
+  for (let i = 0; i < word.length; i++) {
+    const s = document.createElement('div');
+    s.className = 'slot';
+    if (state.slotStates[i] === 'correct') {
+      s.classList.add('correct');
+      s.textContent = word[i];
+    } else if (state.slotStates[i] === 'wrong') {
+      s.classList.add('wrong');
+    } else if (state.slotStates[i] === 'reveal') {
+      s.classList.add('reveal');
+      s.textContent = word[i];
+    }
+    if (i === state.cursorPos && !state.locked) s.classList.add('active');
+    $slots.appendChild(s);
+  }
+}
+
+function updateScore() {
+  $score.textContent = state.score;
+  $combo.textContent = state.combo;
+  if (state.combo >= 3) {
+    $comboD.textContent = `${state.combo}x COMBO!`;
+    $comboD.className = 'combo-display' + (state.combo >= 5 ? ' fire' : '');
+  } else {
+    $comboD.textContent = '';
+  }
+}
+
+// ============ INPUT ============
+document.addEventListener('keydown', (e) => {
+  // Enter/Return: trigger main button in overlay or on dashboard
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if ($overlay.classList.contains('show')) {
+      const btn = $msgBox.querySelector('.btn');
+      if (btn) btn.click();
+      return;
+    }
+    if (currentScreen === 'dashboard') {
+      startGame();
+      return;
+    }
+    return;
+  }
+
+  if (currentScreen !== 'game') return;
+  if (state.locked) return;
+  if (e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+    handleLetter(e.key.toLowerCase());
+  }
+});
+
+function handleLetter(ch) {
+  const word = WORDS[state.wordIndex].en;
+  const expected = word[state.cursorPos];
+
+  if (ch === expected) {
+    state.slotStates[state.cursorPos] = 'correct';
+    state.cursorPos++;
+    renderSlots();
+
+    if (state.cursorPos >= word.length) {
+      wordComplete(state.strikes === 0);
+    }
+  } else {
+    state.slotStates[state.cursorPos] = 'wrong';
+    state.strikes++;
+    renderSlots();
+    renderStrikes();
+
+    setTimeout(() => {
+      if (state.slotStates[state.cursorPos] === 'wrong') {
+        state.slotStates[state.cursorPos] = 'empty';
+        renderSlots();
+      }
+    }, 500);
+
+    if (state.strikes >= state.maxStrikes) {
+      state.locked = true;
+      state.combo = 0;
+      updateScore();
+      revealWord();
+    }
+  }
+}
+
+function revealWord() {
+  const word = WORDS[state.wordIndex].en;
+  for (let i = 0; i < word.length; i++) {
+    if (state.slotStates[i] !== 'correct') {
+      state.slotStates[i] = 'reveal';
+    }
+  }
+  renderSlots();
+
+  // Record failed word
+  state.sessionHistory.push({ en: word.en, ua: WORDS[state.wordIndex].ua, result: 'failed' });
+  state.wordResults[state.wordIndex] = 'failed';
+
+  setTimeout(() => {
+    showOverlay(`
+      <h2 style="color:var(--wrong)">OOPS!</h2>
+      <p>The correct spelling is:</p>
+      <div class="correct-word">${WORDS[state.wordIndex].en}</div>
+      <button class="btn btn-accent" onclick="nextWordAfterFail()">NEXT WORD</button>
+      <div class="enter-hint">press Enter</div>
+    `);
+  }, 800);
+}
+
+function nextWordAfterFail() {
+  hideOverlay();
+  state.wordIndex++;
+  updateProgress();
+  if (state.wordIndex >= WORDS.length) {
+    endGame(true);
+  } else {
+    loadWord();
+  }
+}
+
+function wordComplete(perfect) {
+  state.locked = true;
+  const word = WORDS[state.wordIndex];
+
+  if (perfect) {
+    state.score += 10 + state.combo * 2;
+    state.combo++;
+    if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+    state.wordResults[state.wordIndex] = 'perfect';
+    state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'perfect' });
+  } else {
+    state.score += 5;
+    state.combo = 0;
+    state.wordResults[state.wordIndex] = 'recovered';
+    state.sessionHistory.push({ en: word.en, ua: word.ua, result: 'recovered' });
+  }
+  updateScore();
+  fireConfetti();
+
+  setTimeout(() => {
+    state.wordIndex++;
+    if (state.wordIndex >= WORDS.length) {
+      endGame(true);
+    } else {
+      showOverlay(`
+        <h2 style="color:var(--correct)">${perfect ? 'PERFECT!' : 'GOT IT!'}</h2>
+        <p>${perfect ? 'No mistakes!' : 'You recovered nicely'}</p>
+        <button class="btn btn-correct" onclick="nextWord()">NEXT WORD</button>
+        <div class="enter-hint">press Enter</div>
+      `);
+    }
+  }, 400);
+}
+
+function nextWord() {
+  hideOverlay();
+  loadWord();
+}
+
+// ============ END GAME ============
+function endGame(completed) {
+  clearInterval(state.timerInterval);
+  incGamesPlayed();
+  setBestScore(state.score);
+  addHistory(state.sessionHistory);
+
+  const perfects = state.wordResults.filter(r => r === 'perfect').length;
+  const elapsed = TIMER_LIMIT - Math.max(state.remaining, 0);
+  const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+  const s = String(elapsed % 60).padStart(2, '0');
+
+  const title = completed
+    ? `<h2 style="color:var(--correct)">YOU WIN!</h2>`
+    : `<h2 style="color:var(--wrong)">TIME'S UP!</h2>`;
+  const subtitle = completed
+    ? `<p>You completed all ${WORDS.length} words!</p>`
+    : `<p>You ran out of time on word ${state.wordIndex + 1} of ${WORDS.length}</p>`;
+
+  showOverlay(`
+    ${title}
+    ${subtitle}
+    <div class="final-stats">
+      <div class="final-stat">
+        <div class="val">${state.score}</div>
+        <div class="lbl">Score</div>
+      </div>
+      <div class="final-stat">
+        <div class="val">${m}:${s}</div>
+        <div class="lbl">Time</div>
+      </div>
+      <div class="final-stat">
+        <div class="val">${perfects}/${WORDS.length}</div>
+        <div class="lbl">Perfect</div>
+      </div>
+      <div class="final-stat">
+        <div class="val">${state.bestCombo}x</div>
+        <div class="lbl">Best Combo</div>
+      </div>
+    </div>
+    <button class="btn btn-accent" onclick="backToDashboard()">BACK TO MENU</button>
+    <div class="enter-hint">press Enter</div>
+  `);
+}
+
+function confirmQuit() {
+  if (state.locked && currentScreen === 'game') {
+    backToDashboard();
+    return;
+  }
+  showOverlay(`
+    <h2 style="color:var(--accent)">QUIT GAME?</h2>
+    <p>Your progress will be lost.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="hideOverlay()">KEEP PLAYING</button>
+      <button class="btn btn-accent" onclick="forceQuit()">QUIT</button>
+    </div>
+  `);
+}
+
+function forceQuit() {
+  clearInterval(state.timerInterval);
+  addHistory(state.sessionHistory);
+  hideOverlay();
+  backToDashboard();
+}
+
+function backToDashboard() {
+  hideOverlay();
+  showScreen('dashboard');
+  renderDashboard();
+}
+
+function showOverlay(html) {
+  $msgBox.innerHTML = html;
+  $overlay.classList.add('show');
+}
+function hideOverlay() {
+  $overlay.classList.remove('show');
+}
+
+// ============ CONFETTI ============
+const confettiCanvas = document.getElementById('confetti');
+const ctx = confettiCanvas.getContext('2d');
+let confettiPieces = [];
+let confettiAnim = null;
+
+function resizeConfetti() {
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeConfetti);
+resizeConfetti();
+
+function fireConfetti() {
+  confettiPieces = [];
+  const colors = ['#64c8ff','#2cb67d','#e53170','#64c8ff','#fffffe','#ffd803'];
+  for (let i = 0; i < 60; i++) {
+    confettiPieces.push({
+      x: window.innerWidth / 2 + (Math.random()-0.5)*200,
+      y: window.innerHeight / 2,
+      vx: (Math.random()-0.5) * 16,
+      vy: -Math.random() * 14 - 4,
+      w: 6 + Math.random()*6,
+      h: 4 + Math.random()*4,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      rv: (Math.random()-0.5)*0.3,
+      life: 1,
+    });
+  }
+  if (!confettiAnim) animateConfetti();
+}
+
+function animateConfetti() {
+  ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+  confettiPieces = confettiPieces.filter(p => p.life > 0);
+  if (confettiPieces.length === 0) { confettiAnim = null; return; }
+
+  confettiPieces.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.4;
+    p.rot += p.rv;
+    p.life -= 0.012;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    ctx.restore();
+  });
+  confettiAnim = requestAnimationFrame(animateConfetti);
+}
+
+// ============ INIT ============
+renderDashboard();
+</script>
+</body>
+</html>
